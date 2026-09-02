@@ -31,7 +31,7 @@ $wgArticlePath = "/wiki/$1";
 $wgUsePathInfo = false;
 
 ## The protocol and server name to use in fully-qualified URLs
-$wgServer = "http://wiki.improliga.cz";
+$wgServer = $_ENV['MW_SERVER'] ?: "https://improwiki.cz";
 
 ## The URL path to static resources (images, scripts, etc.)
 $wgResourceBasePath = $wgScriptPath;

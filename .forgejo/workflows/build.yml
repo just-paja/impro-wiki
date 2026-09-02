@@ -1,0 +1,35 @@
+name: Build and publish improwiki image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: docker
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+
+      - name: Set image metadata
+        run: |
+          echo "IMAGE=registry.infra.zak.pub/improwiki" >> "$GITHUB_ENV"
+          echo "SHA_TAG=${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "SHORT_TAG=$(printf '%s' "$GITHUB_SHA" | cut -c1-12)" >> "$GITHUB_ENV"
+
+      - name: Login to registry
+        run: |
+          echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login registry.infra.zak.pub \
+            --username "${{ secrets.REGISTRY_USERNAME }}" \
+            --password-stdin
+
+      - name: Build and push image
+        run: |
+          docker buildx create --use --name improwiki-builder || docker buildx use improwiki-builder
+          docker buildx build \
+            --platform linux/arm64 \
+            -t "$IMAGE:$SHA_TAG" \
+            -t "$IMAGE:$SHORT_TAG" \
+            -t "$IMAGE:latest" \
+            --push \
+            .
