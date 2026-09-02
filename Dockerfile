@@ -82,7 +82,7 @@ COPY improliga-logo-small.png resources/assets/improliga-logo-small.png
 RUN ./install-extension.sh https://extdist.wmflabs.org/dist/extensions/HitCounters-REL1_34-48dd6cb.tar.gz HitCounters
 RUN ./install-extension.sh https://extdist.wmflabs.org/dist/extensions/TopTenPages-REL1_34-9b9c4b8.tar.gz TopTenPages
 RUN ./install-extension.sh https://extdist.wmflabs.org/dist/extensions/ConfirmEdit-REL1_34-45ca059.tar.gz ConfirmEdit
-RUN ./install-extension.sh https://github.com/edwardspec/mediawiki-aws-s3/archive/v0.11.0.tar.gz AWS
+COPY extensions/AWS extensions/AWS
 
 COPY LocalSettings.php LocalSettings.php
 
