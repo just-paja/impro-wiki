@@ -1,46 +1,17 @@
-FROM php:7.3-apache
+FROM mediawiki:1.43.9
 
-RUN sed -i 's|deb.debian.org/debian|archive.debian.org/debian|g' /etc/apt/sources.list \
- && sed -i '/security.debian.org\/debian-security/d' /etc/apt/sources.list \
- && printf 'Acquire::Check-Valid-Until "false";\nAcquire::Retries "5";\n' > /etc/apt/apt.conf.d/99archive
-
-RUN apt-get update
-RUN apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get install -y --no-install-recommends \
   git \
   librsvg2-bin \
-  python3 \
   unzip \
-  imagemagick
+  imagemagick \
+  libpq-dev \
+  postgresql-client \
+  && docker-php-ext-install -j 1 pgsql \
+  && curl -fSL https://getcomposer.org/composer-stable.phar -o /usr/local/bin/composer \
+  && chmod +x /usr/local/bin/composer \
+  && rm -rf /var/lib/apt/lists/*
 
-RUN set -eux; \
-  savedAptMark="$(apt-mark showmanual)"; \
-  apt-get install -y --no-install-recommends \
-    postgresql \
-    libpq-dev \
-    libicu-dev; \
-  docker-php-ext-install -j "$(nproc)" \
-    pgsql \
-    intl \
-    mbstring \
-    opcache \
-  ; \
-  apt-mark auto '.*' > /dev/null; \
-  apt-mark manual $savedAptMark; \
-  ldd "$(php -r 'echo ini_get("extension_dir");')"/*.so \
-    | awk '/=>/ { print $3 }' \
-    | sort -u \
-    | xargs -r dpkg-query -S \
-    | cut -d: -f1 \
-    | sort -u \
-    | xargs -rt apt-mark manual; \
-   apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
-  rm -rf /var/lib/apt/lists/*
-
-
-RUN curl -SL https://getcomposer.org/composer-stable.phar > /usr/local/bin/composer
-RUN chmod +x /usr/local/bin/composer
-
-# Enable Short URLs
 RUN set -eux; \
   a2enmod rewrite; \
   { \
@@ -53,36 +24,13 @@ RUN set -eux; \
   } > "$APACHE_CONFDIR/conf-available/short-url.conf"; \
   a2enconf short-url
 
-# set recommended PHP.ini settings
-# see https://secure.php.net/manual/en/opcache.installation.php
-RUN { \
-    echo 'opcache.memory_consumption=128'; \
-    echo 'opcache.interned_strings_buffer=8'; \
-    echo 'opcache.max_accelerated_files=4000'; \
-    echo 'opcache.revalidate_freq=60'; \
-    echo 'opcache.fast_shutdown=1'; \
-  } > /usr/local/etc/php/conf.d/opcache-recommended.ini
-
-# Version
-ENV MEDIAWIKI_MAJOR_VERSION 1.34
-ENV MEDIAWIKI_BRANCH REL1_34
-ENV MEDIAWIKI_VERSION 1.34.4
-
-# MediaWiki setup
-RUN set -eux; \
-  curl -fSL "https://releases.wikimedia.org/mediawiki/${MEDIAWIKI_MAJOR_VERSION}/mediawiki-${MEDIAWIKI_VERSION}.tar.gz" -o mediawiki.tar.gz; \
-  tar -x --strip-components=1 -f mediawiki.tar.gz; \
-  rm mediawiki.tar.gz; \
-  chown -R www-data:www-data extensions skins cache images
-
-COPY install-extension.sh install-extension.sh
+COPY install-extension.sh /usr/local/bin/install-extension.sh
+RUN chmod +x /usr/local/bin/install-extension.sh
 COPY improliga-logo.png resources/assets/improliga-logo.png
 COPY improliga-logo-small.png resources/assets/improliga-logo-small.png
 
-RUN ./install-extension.sh https://extdist.wmflabs.org/dist/extensions/HitCounters-REL1_34-48dd6cb.tar.gz HitCounters
-RUN ./install-extension.sh https://extdist.wmflabs.org/dist/extensions/TopTenPages-REL1_34-9b9c4b8.tar.gz TopTenPages
-RUN ./install-extension.sh https://extdist.wmflabs.org/dist/extensions/ConfirmEdit-REL1_34-45ca059.tar.gz ConfirmEdit
-COPY extensions/AWS extensions/AWS
+RUN git clone --depth 1 --branch REL1_43 https://gerrit.wikimedia.org/r/mediawiki/extensions/Renameuser /var/www/html/extensions/Renameuser \
+  && install-extension.sh https://github.com/edwardspec/mediawiki-aws-s3/archive/refs/tags/v0.13.1.tar.gz AWS
 
-COPY LocalSettings.php LocalSettings.php
+COPY LocalSettings.php /var/www/html/LocalSettings.php
 
